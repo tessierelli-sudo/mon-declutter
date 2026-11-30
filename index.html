@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mon Declutter</title>
+<style>
+:root{--bg:#faf7f2;--card:#fff;--text:#2b2b2b;--mute:#7a7468;--line:#e6dfd3;--accent:#2f9e6e;--accent-t:#fff;--todo:#efe9dd;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1a1917;--card:#262421;--text:#efebe3;--mute:#a39c8f;--line:#3a3732;--accent:#46c08b;--accent-t:#10231a;--todo:#33302b}}
+*{box-sizing:border-box}
+html{color-scheme:light dark}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:560px;margin:0 auto;padding:16px}
+h1{font-size:22px;margin:4px 0 12px}
+h2{font-size:17px;margin:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:14px}
+.bar{height:12px;background:var(--todo);border-radius:8px;overflow:hidden;margin:8px 0}
+.bar i{display:block;height:100%;background:var(--accent);transition:width .4s}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.mute{color:var(--mute);font-size:14px}
+.tiles{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.tile{border:0;border-radius:12px;padding:12px 14px;background:var(--todo);color:var(--text);font:inherit;cursor:pointer}
+.tile.done{background:var(--accent);color:var(--accent-t);font-weight:600}
+.tile.add,.link{background:none;border:2px dashed var(--line);color:var(--mute)}
+button.btn{background:var(--accent);color:var(--accent-t);border:0;border-radius:12px;padding:12px 16px;font:inherit;font-weight:600;cursor:pointer;width:100%;margin-top:10px}
+button.btn.alt{background:var(--todo);color:var(--text)}
+button.back{background:none;border:0;color:var(--mute);font:inherit;cursor:pointer;padding:4px 0 10px}
+input[type=text],input[type=number]{font:inherit;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text);width:100%}
+.photos{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ph{aspect-ratio:3/4;border-radius:12px;background:var(--todo);display:flex;align-items:center;justify-content:center;text-align:center;overflow:hidden;position:relative;color:var(--mute);font-size:14px;cursor:pointer}
+.ph img{width:100%;height:100%;object-fit:cover}
+.ph b{position:absolute;top:6px;left:6px;background:rgba(0,0,0,.6);color:#fff;border-radius:8px;padding:2px 8px;font-size:12px}
+.reveal{position:relative;aspect-ratio:3/4;border-radius:14px;overflow:hidden;margin-top:6px}
+.reveal img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.reveal .bf{clip-path:inset(0 50% 0 0)}
+.reveal .line{position:absolute;top:0;bottom:0;width:3px;background:#fff;left:50%;box-shadow:0 0 6px rgba(0,0,0,.5)}
+input[type=range]{width:100%;margin:10px 0 0;accent-color:var(--accent)}
+label.chk{display:flex;gap:10px;align-items:center;margin-top:12px}
+.hint{font-size:13px;color:var(--mute);margin-top:6px}
+.win{text-align:center;font-size:18px;padding:8px}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<input type="file" id="file" accept="image/*" hidden>
+<input type="file" id="imp" accept=".json,application/json" hidden>
+<script>
+var KEY="declutter-v1",S,view={name:"home"},pending=null;
+function seed(){return{rooms:[{id:"r1",name:"Cuisine",zones:[
+{id:"z1",name:"Table",items:0,done:false},
+{id:"z2",name:"Sol sous la table",items:0,done:false},
+{id:"z3",name:"Chaises",items:0,done:false}]}]}}
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){S=null}
+if(!S||!S.rooms)S=seed();
+var warned=false;
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){if(!warned){warned=true;alert("Stockage plein : les photos ne seront plus sauvegardées. Supprime d’anciennes photos.")}}}
+function esc(t){return String(t).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function uid(){return"x"+Math.random().toString(36).slice(2,9)}
+function find(zid){for(var r of S.rooms)for(var z of r.zones)if(z.id===zid)return z}
+function pct(zs){return zs.length?Math.round(zs.filter(function(z){return z.done}).length/zs.length*100):0}
+function render(){
+  var a=document.getElementById("app");
+  if(view.name==="zone")return renderZone(a);
+  var all=[].concat.apply([],S.rooms.map(function(r){return r.zones}));
+  var pts=all.reduce(function(s,z){return s+(z.done?(+z.items||0):0)},0);
+  var h='<h1>🏠 Mon logement</h1><div class="card"><div class="row"><h2>Progression globale</h2><b>'+pct(all)+' %</b></div><div class="bar"><i style="width:'+pct(all)+'%"></i></div><div class="mute">'+all.filter(function(z){return z.done}).length+' zones terminées · '+pts+' objets sortis</div></div>';
+  S.rooms.forEach(function(r){
+    h+='<div class="card"><div class="row"><h2>'+esc(r.name)+'</h2><span class="mute">'+pct(r.zones)+' %</span></div><div class="bar"><i style="width:'+pct(r.zones)+'%"></i></div><div class="tiles">';
+    r.zones.forEach(function(z){h+='<button class="tile'+(z.done?' done':'')+'" data-zone="'+z.id+'">'+(z.done?'✓ ':'')+esc(z.name)+'</button>'});
+    h+='<button class="tile add" data-addzone="'+r.id+'">+ zone</button></div></div>';
+  });
+  h+='<button class="btn alt" id="addroom">+ Ajouter une pièce</button><button class="btn alt" id="export">⬇ Exporter ma sauvegarde</button><button class="btn alt" id="import">⬆ Importer une sauvegarde</button>';
+  a.innerHTML=h;
+}
+function renderZone(a){
+  var z=find(view.id);
+  if(!z){view={name:"home"};return render()}
+  var h='<button class="back" data-home>← Retour au logement</button><h1>'+esc(z.name)+'</h1>';
+  if(z.done&&z.before&&z.after)h+='<div class="card"><div class="win">🎉 Niveau validé ! '+(+z.items||0)+' objets sortis</div></div>';
+  h+='<div class="card"><div class="photos"><div class="ph" data-photo="before">'+(z.before?'<img src="'+z.before+'">':'📷<br>Photo avant')+(z.before?'<b>Avant</b>':'')+'</div><div class="ph" data-photo="after">'+(z.after?'<img src="'+z.after+'">':'📷<br>Photo après')+(z.after?'<b>Après</b>':'')+'</div></div><div class="hint">Astuce : prends l’après du même endroit que l’avant. Touche une photo pour la refaire ou en choisir une dans ta galerie.</div></div>';
+  if(z.before&&z.after)h+='<div class="card"><h2>La révélation</h2><div class="reveal"><img src="'+z.after+'"><img class="bf" id="bf" src="'+z.before+'"><div class="line" id="ln"></div></div><input type="range" id="rg" min="0" max="100" value="50"></div>';
+  h+='<div class="card"><h2>Valider le niveau</h2><div class="hint" style="margin-bottom:8px">Combien d’objets sortis (estimation) ?</div><input type="number" id="items" min="0" value="'+(+z.items||0)+'"><label class="chk"><input type="checkbox" id="out"'+(z.done?' checked':'')+'> Le sac « sortir » a quitté la maison</label><button class="btn" id="valid">'+(z.done?'Mettre à jour':'Valider ✨')+'</button></div>';
+  h+='<button class="btn alt" id="delz">Supprimer cette zone</button>';
+  a.innerHTML=h;
+}
+document.addEventListener("click",function(e){
+  var t=e.target.closest("[data-zone],[data-addzone],[data-home],[data-photo],#addroom,#valid,#delz");
+  if(!t)return;
+  if(t.dataset.zone){view={name:"zone",id:t.dataset.zone};window.scrollTo(0,0)}
+  else if(t.dataset.addzone){var n=prompt("Nom de la zone ? (ex. dessus de commode)");if(n&&n.trim()){var r=S.rooms.find(function(r){return r.id===t.dataset.addzone});r.zones.push({id:uid(),name:n.trim(),items:0,done:false});save()}}
+  else if(t.dataset.home!==undefined){view={name:"home"}}
+  else if(t.dataset.photo){pending=t.dataset.photo;document.getElementById("file").click();return}
+  else if(t.id==="addroom"){var m=prompt("Nom de la pièce ?");if(m&&m.trim()){S.rooms.push({id:uid(),name:m.trim(),zones:[]});save()}}
+  else if(t.id==="valid"){var z=find(view.id);z.items=+document.getElementById("items").value||0;z.done=document.getElementById("out").checked;save()}
+  else if(t.id==="delz"){if(confirm("Supprimer cette zone ?")){S.rooms.forEach(function(r){r.zones=r.zones.filter(function(z){return z.id!==view.id})});save();view={name:"home"}}}
+  render();
+});
+document.addEventListener("input",function(e){
+  if(e.target.id==="rg"){var v=e.target.value;document.getElementById("bf").style.clipPath="inset(0 "+(100-v)+"% 0 0)";document.getElementById("ln").style.left=v+"%"}
+});
+document.getElementById("file").addEventListener("change",function(e){
+  var f=e.target.files[0];e.target.value="";if(!f||!pending||view.name!=="zone")return;
+  var which=pending,zid=view.id,rd=new FileReader();
+  rd.onload=function(){var im=new Image();im.onload=function(){
+    var w=720,sc=Math.min(1,w/im.width),c=document.createElement("canvas");
+    c.width=im.width*sc;c.height=im.height*sc;c.getContext("2d").drawImage(im,0,0,c.width,c.height);
+    var z=find(zid);if(z){z[which]=c.toDataURL("image/jpeg",.65);save();render()}
+  };im.src=rd.result};
+  rd.readAsDataURL(f);
+});
+document.addEventListener("click",function(e){
+  if(e.target.id==="export"){var b=new Blob([JSON.stringify(S)],{type:"application/json"}),a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="declutter-sauvegarde.json";document.body.appendChild(a);a.click();a.remove()}
+  if(e.target.id==="import")document.getElementById("imp").click();
+});
+document.getElementById("imp").addEventListener("change",function(e){
+  var f=e.target.files[0];e.target.value="";if(!f)return;
+  var rd=new FileReader();
+  rd.onload=function(){try{var d=JSON.parse(rd.result);if(!d.rooms)throw 0;if(!confirm("Remplacer tes données actuelles par cette sauvegarde ?"))return;S=d;save();view={name:"home"};render()}catch(x){alert("Ce fichier n’est pas une sauvegarde valide.")}};
+  rd.readAsText(f);
+});
+render();
+</script>
+</body>
+</html>
